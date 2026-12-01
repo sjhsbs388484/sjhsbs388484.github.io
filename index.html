@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nova AI</title>
+<style>
+:root{
+  --bg:#0f1115; --surface:#171a21; --surface2:#1f232c; --text:#f2f3f5; --muted:#9aa0ab;
+  --border:#2a2e38; --accent:#6d5bff; --accent-text:#ffffff; --danger:#ff6b60;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#f7f7fb; --surface:#ffffff; --surface2:#f1f1f6; --text:#15161a; --muted:#6b6f78; --border:#e3e3ea; --accent:#5b4bdb; --accent-text:#ffffff; --danger:#b3261e; color-scheme: light; }
+}
+*{box-sizing:border-box}
+html,body{height:100%; margin:0}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  display:flex; flex-direction:column; min-height:100%;
+}
+header{
+  position:sticky; top:0; z-index:5; display:flex; align-items:center; justify-content:space-between;
+  padding:14px 20px; padding-top:calc(14px + env(safe-area-inset-top,0px));
+  background:var(--bg); border-bottom:1px solid var(--border);
+}
+.brand{display:flex; align-items:center; gap:8px; font-weight:600; font-size:17px}
+.brand .dot{width:10px; height:10px; border-radius:50%; background:var(--accent)}
+#loginBtn{
+  padding:8px 16px; border:1px solid var(--border); background:var(--surface2); color:var(--text);
+  border-radius:999px; font-size:14px; cursor:pointer;
+}
+#loginBtn.logged{background:var(--accent); color:var(--accent-text); border-color:var(--accent)}
+main{flex:1; display:flex; flex-direction:column; max-width:720px; width:100%; margin:0 auto; padding:24px 20px 12px}
+.hero{text-align:center; margin:24px 0 20px}
+.hero h1{font-size:26px; margin:0 0 8px; font-weight:600}
+.hero p{color:var(--muted); font-size:14px; margin:0}
+#chatLog{flex:1; display:flex; flex-direction:column; gap:10px; min-height:140px; margin-bottom:14px}
+.msg{max-width:80%; padding:10px 14px; border-radius:14px; font-size:14px; line-height:1.6}
+.msg.ai{background:var(--surface2); align-self:flex-start; color:var(--text)}
+.msg.user{background:var(--accent); color:var(--accent-text); align-self:flex-end}
+.composer{
+  display:flex; gap:8px; align-items:flex-end; background:var(--surface); border:1px solid var(--border);
+  border-radius:16px; padding:8px; margin-bottom:20px; position:relative;
+}
+#msgInput{
+  flex:1; resize:none; border:none; background:transparent; color:var(--text); font-size:15px;
+  padding:8px 10px; max-height:120px; font-family:inherit;
+}
+#msgInput:focus{outline:none}
+#sendBtn{
+  background:var(--accent); color:var(--accent-text); border:none; border-radius:12px;
+  padding:10px 16px; font-size:14px; font-weight:600; cursor:pointer;
+}
+#sendBtn:disabled{opacity:0.5; cursor:not-allowed}
+.gate-note{font-size:12px; color:var(--muted); text-align:center; margin:-10px 0 20px; display:none}
+
+.overlay{
+  display:none; position:static; min-height:100vh; width:100%; background:rgba(0,0,0,0.5);
+  align-items:center; justify-content:center; padding:20px;
+}
+.overlay.open{display:flex}
+.modal{
+  background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:24px;
+  width:100%; max-width:360px;
+}
+.modal h2{font-size:18px; margin:0 0 4px; font-weight:600}
+.modal p.sub{color:var(--muted); font-size:13px; margin:0 0 18px}
+.modal label{display:block; font-size:13px; color:var(--muted); margin-bottom:6px}
+.modal input{
+  width:100%; padding:10px 12px; margin-bottom:4px; border:1px solid var(--border);
+  border-radius:8px; background:var(--surface2); color:var(--text); font-size:15px;
+}
+.modal input:focus{outline:2px solid var(--accent); outline-offset:1px}
+.modal .field{margin-bottom:14px}
+.modal .error{color:var(--danger); font-size:12px; min-height:16px; margin:0 0 4px}
+.modal button[type=submit]{
+  width:100%; padding:11px; border:none; border-radius:8px; background:var(--accent);
+  color:var(--accent-text); font-size:15px; font-weight:600; cursor:pointer; margin-top:6px;
+}
+.modal .close{
+  background:none; border:none; color:var(--muted); font-size:13px; cursor:pointer;
+  display:block; margin:14px auto 0;
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot"></span> Nova AI</div>
+  <button id="loginBtn">تسجيل الدخول</button>
+</header>
+
+<main>
+  <div class="hero">
+    <h1>مساعدك الذكي في أي وقت</h1>
+    <p>اسأل، اكتب، وخلّي نوفا يساعدك يوصل للإجابة بسرعة.</p>
+  </div>
+
+  <div id="chatLog">
+    <div class="msg ai">أهلاً! سجّل دخولك الأول عشان تقدر تبعت رسالة.</div>
+  </div>
+
+  <div class="gate-note" id="gateNote">سجّل دخولك الأول عشان تقدر تبعت رسايل.</div>
+
+  <div class="composer">
+    <textarea id="msgInput" rows="1" placeholder="اكتب رسالتك هنا..." disabled></textarea>
+    <button id="sendBtn" disabled>إرسال</button>
+  </div>
+</main>
+
+<div class="overlay" id="loginOverlay">
+  <div class="modal">
+    <h2>تسجيل الدخول</h2>
+    <p class="sub">سجّل دخولك عشان تبدأ المحادثة مع نوفا.</p>
+    <form id="loginForm" novalidate>
+      <div class="field">
+        <label for="email">البريد الإلكتروني</label>
+        <input type="email" id="email" placeholder="name@example.com">
+        <div class="error" id="err-email"></div>
+      </div>
+      <div class="field">
+        <label for="pass">كلمة المرور</label>
+        <input type="password" id="pass" placeholder="••••••••">
+        <div class="error" id="err-pass"></div>
+      </div>
+      <button type="submit">دخول</button>
+    </form>
+    <button class="close" id="closeModal">إلغاء</button>
+  </div>
+</div>
+
+<script>
+const loginBtn = document.getElementById('loginBtn');
+const overlay = document.getElementById('loginOverlay');
+const closeModal = document.getElementById('closeModal');
+const loginForm = document.getElementById('loginForm');
+const msgInput = document.getElementById('msgInput');
+const sendBtn = document.getElementById('sendBtn');
+const chatLog = document.getElementById('chatLog');
+const gateNote = document.getElementById('gateNote');
+let loggedIn = false;
+
+function openModal(){ overlay.classList.add('open'); }
+function hideModal(){ overlay.classList.remove('open'); }
+
+loginBtn.addEventListener('click', () => {
+  if(loggedIn) return;
+  openModal();
+});
+closeModal.addEventListener('click', hideModal);
+
+function setErr(id, msg){ document.getElementById('err-'+id).textContent = msg || ''; }
+
+loginForm.addEventListener('submit', function(e){
+  e.preventDefault();
+  setErr('email',''); setErr('pass','');
+  const email = document.getElementById('email').value.trim();
+  const pass = document.getElementById('pass').value;
+  let ok = true;
+  if(!email){ setErr('email','اكتب بريدك الإلكتروني.'); ok = false; }
+  else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ setErr('email','الصيغة غير صحيحة.'); ok = false; }
+  if(!pass){ setErr('pass','اكتب كلمة المرور.'); ok = false; }
+  if(!ok) return;
+
+  loggedIn = true;
+  hideModal();
+  loginBtn.textContent = 'مسجّل دخول';
+  loginBtn.classList.add('logged');
+  msgInput.disabled = false;
+  sendBtn.disabled = false;
+  gateNote.style.display = 'none';
+  const m = document.createElement('div');
+  m.className = 'msg ai';
+  m.textContent = 'تمام، مسجّل دخولك. اكتب رسالتك وهساعدك.';
+  chatLog.appendChild(m);
+});
+
+function sendMessage(){
+  const text = msgInput.value.trim();
+  if(!loggedIn){ gateNote.style.display = 'block'; return; }
+  if(!text) return;
+  const u = document.createElement('div');
+  u.className = 'msg user';
+  u.textContent = text;
+  chatLog.appendChild(u);
+  msgInput.value = '';
+  setTimeout(() => {
+    const a = document.createElement('div');
+    a.className = 'msg ai';
+    a.textContent = 'استلمت رسالتك، هذا رد تجريبي من نوفا.';
+    chatLog.appendChild(a);
+    chatLog.scrollTop = chatLog.scrollHeight;
+  }, 400);
+}
+
+sendBtn.addEventListener('click', sendMessage);
+msgInput.addEventListener('keydown', e => {
+  if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); }
+});
+msgInput.addEventListener('click', () => { if(!loggedIn) gateNote.style.display = 'block'; });
+</script>
+</body>
+</html>
