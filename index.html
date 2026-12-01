@@ -131,7 +131,7 @@ main{flex:1; display:flex; flex-direction:column; max-width:720px; width:100%; m
   </div>
 
   <div class="panel active" id="panelChat">
-    <p class="note">رد تجريبي حالياً بدون اتصال بخدمة ذكاء اصطناعي حقيقية.</p>
+    <p class="note">شات حقيقي متصل بخدمة ذكاء اصطناعي مجانية مفتوحة.</p>
     <div id="chatLog">
       <div class="msg ai">أهلاً! سجّل دخولك الأول عشان تقدر تبعت رسالة.</div>
     </div>
@@ -234,13 +234,28 @@ function sendMessage(){
   u.textContent = text;
   chatLog.appendChild(u);
   msgInput.value = '';
-  setTimeout(() => {
-    const a = document.createElement('div');
-    a.className = 'msg ai';
-    a.textContent = 'استلمت رسالتك، هذا رد تجريبي من نوفا.';
-    chatLog.appendChild(a);
-    chatLog.scrollTop = chatLog.scrollHeight;
-  }, 400);
+  sendBtn.disabled = true;
+
+  const thinking = document.createElement('div');
+  thinking.className = 'msg ai';
+  thinking.textContent = '...';
+  chatLog.appendChild(thinking);
+  chatLog.scrollTop = chatLog.scrollHeight;
+
+  fetch('https://text.pollinations.ai/' + encodeURIComponent(text))
+    .then(res => {
+      if(!res.ok) throw new Error('bad response');
+      return res.text();
+    })
+    .then(reply => {
+      thinking.textContent = reply.trim() || 'معرفتش أرد على ده، جرب تصيغها بشكل تاني.';
+      chatLog.scrollTop = chatLog.scrollHeight;
+      sendBtn.disabled = false;
+    })
+    .catch(() => {
+      thinking.textContent = 'في مشكلة في الاتصال بالخدمة دلوقتي، جرب تاني كمان شوية.';
+      sendBtn.disabled = false;
+    });
 }
 
 sendBtn.addEventListener('click', sendMessage);
@@ -274,10 +289,15 @@ function generateImage(){
   const prompt = imgPrompt.value.trim();
   if(!prompt) return;
   imgGenBtn.disabled = true;
-  imgResult.innerHTML = '<div class="img-status">جارِ توليد الصورة...</div>';
+  imgResult.innerHTML = '<div class="img-status">جارِ توليد الصورة... قد ياخد شوية وقت.</div>';
   const seed = Math.floor(Math.random()*1000000);
-  const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=512&height=512&seed=' + seed + '&nologo=true';
+  const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?seed=' + seed;
   const img = new Image();
+  let attempts = 0;
+  function tryLoad(){
+    attempts++;
+    img.src = url + '&_r=' + Date.now();
+  }
   img.onload = () => {
     imgResult.innerHTML = '';
     img.alt = prompt;
@@ -285,10 +305,11 @@ function generateImage(){
     imgGenBtn.disabled = false;
   };
   img.onerror = () => {
-    imgResult.innerHTML = '<div class="img-status">تعذّر توليد الصورة، جرب تاني.</div>';
+    if(attempts < 2){ tryLoad(); return; }
+    imgResult.innerHTML = '<div class="img-status">الخدمة مشغولة دلوقتياً، جرب بعد شوية.</div>';
     imgGenBtn.disabled = false;
   };
-  img.src = url;
+  tryLoad();
 }
 imgGenBtn.addEventListener('click', generateImage);
 imgPrompt.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); generateImage(); } });
