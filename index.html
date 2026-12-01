@@ -89,8 +89,29 @@ main{flex:1; display:flex; flex-direction:column; max-width:720px; width:100%; m
   background:none; border:none; color:var(--muted); font-size:13px; cursor:pointer;
   display:block; margin:14px auto 0;
 }
+.tabs{display:flex; gap:8px; margin-bottom:14px}
+.tab{
+  flex:1; padding:9px; border:1px solid var(--border); background:var(--surface2); color:var(--muted);
+  border-radius:10px; font-size:13px; cursor:pointer;
+}
+.tab.active{background:var(--accent); color:var(--accent-text); border-color:var(--accent)}
+.panel{display:none}
+.panel.active{display:block}
+.note{font-size:12px; color:var(--muted); text-align:center; margin:0 0 14px; line-height:1.6}
+.img-row{display:flex; gap:8px; margin-bottom:14px}
+#imgPrompt{
+  flex:1; border:1px solid var(--border); background:var(--surface); color:var(--text);
+  border-radius:10px; padding:10px 12px; font-size:14px;
+}
+#imgGenBtn{
+  background:var(--accent); color:var(--accent-text); border:none; border-radius:10px;
+  padding:0 16px; font-size:14px; font-weight:600; cursor:pointer;
+}
+#imgGenBtn:disabled{opacity:0.5; cursor:not-allowed}
+#imgResult{display:flex; flex-direction:column; align-items:center; gap:10px; min-height:40px}
+#imgResult img{max-width:100%; border-radius:12px; border:1px solid var(--border)}
+.img-status{font-size:13px; color:var(--muted)}
 </style>
-<meta name="google-site-verification" content="ddDo1oaSfqbH9gvwChfNNeFDr-Ui4qjE1TFu-LVYsq4" />
 </head>
 <body>
 <header>
@@ -104,15 +125,33 @@ main{flex:1; display:flex; flex-direction:column; max-width:720px; width:100%; m
     <p>اسأل، اكتب، وخلّي نوفا يساعدك يوصل للإجابة بسرعة.</p>
   </div>
 
-  <div id="chatLog">
-    <div class="msg ai">أهلاً! سجّل دخولك الأول عشان تقدر تبعت رسالة.</div>
+  <div class="tabs">
+    <button class="tab active" id="tabChat" type="button">محادثة</button>
+    <button class="tab" id="tabImage" type="button">توليد صور</button>
   </div>
 
-  <div class="gate-note" id="gateNote">سجّل دخولك الأول عشان تقدر تبعت رسايل.</div>
+  <div class="panel active" id="panelChat">
+    <p class="note">رد تجريبي حالياً بدون اتصال بخدمة ذكاء اصطناعي حقيقية.</p>
+    <div id="chatLog">
+      <div class="msg ai">أهلاً! سجّل دخولك الأول عشان تقدر تبعت رسالة.</div>
+    </div>
 
-  <div class="composer">
-    <textarea id="msgInput" rows="1" placeholder="اكتب رسالتك هنا..." disabled></textarea>
-    <button id="sendBtn" disabled>إرسال</button>
+    <div class="gate-note" id="gateNote">سجّل دخولك الأول عشان تقدر تبعت رسايل.</div>
+
+    <div class="composer">
+      <textarea id="msgInput" rows="1" placeholder="اكتب رسالتك هنا..." disabled></textarea>
+      <button id="sendBtn" disabled>إرسال</button>
+    </div>
+  </div>
+
+  <div class="panel" id="panelImage">
+    <p class="note">توليد صور حقيقي ومجاني (خدمة خارجية مفتوحة). اكتب وصف الصورة بالإنجليزي لنتائج أفضل.</p>
+    <div class="img-row">
+      <input type="text" id="imgPrompt" placeholder="a cat astronaut on the moon" disabled>
+      <button id="imgGenBtn" disabled>توليد</button>
+    </div>
+    <div class="gate-note" id="gateNoteImg">سجّل دخولك الأول عشان تقدر تولّد صورة.</div>
+    <div id="imgResult"></div>
   </div>
 </main>
 
@@ -177,6 +216,9 @@ loginForm.addEventListener('submit', function(e){
   msgInput.disabled = false;
   sendBtn.disabled = false;
   gateNote.style.display = 'none';
+  imgPrompt.disabled = false;
+  imgGenBtn.disabled = false;
+  gateNoteImg.style.display = 'none';
   const m = document.createElement('div');
   m.className = 'msg ai';
   m.textContent = 'تمام، مسجّل دخولك. اكتب رسالتك وهساعدك.';
@@ -206,6 +248,50 @@ msgInput.addEventListener('keydown', e => {
   if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); }
 });
 msgInput.addEventListener('click', () => { if(!loggedIn) gateNote.style.display = 'block'; });
+
+const tabChat = document.getElementById('tabChat');
+const tabImage = document.getElementById('tabImage');
+const panelChat = document.getElementById('panelChat');
+const panelImage = document.getElementById('panelImage');
+const imgPrompt = document.getElementById('imgPrompt');
+const imgGenBtn = document.getElementById('imgGenBtn');
+const gateNoteImg = document.getElementById('gateNoteImg');
+const imgResult = document.getElementById('imgResult');
+
+tabChat.addEventListener('click', () => {
+  tabChat.classList.add('active'); tabImage.classList.remove('active');
+  panelChat.classList.add('active'); panelImage.classList.remove('active');
+});
+tabImage.addEventListener('click', () => {
+  tabImage.classList.add('active'); tabChat.classList.remove('active');
+  panelImage.classList.add('active'); panelChat.classList.remove('active');
+});
+
+imgPrompt.addEventListener('click', () => { if(!loggedIn) gateNoteImg.style.display = 'block'; });
+
+function generateImage(){
+  if(!loggedIn){ gateNoteImg.style.display = 'block'; return; }
+  const prompt = imgPrompt.value.trim();
+  if(!prompt) return;
+  imgGenBtn.disabled = true;
+  imgResult.innerHTML = '<div class="img-status">جارِ توليد الصورة...</div>';
+  const seed = Math.floor(Math.random()*1000000);
+  const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=512&height=512&seed=' + seed + '&nologo=true';
+  const img = new Image();
+  img.onload = () => {
+    imgResult.innerHTML = '';
+    img.alt = prompt;
+    imgResult.appendChild(img);
+    imgGenBtn.disabled = false;
+  };
+  img.onerror = () => {
+    imgResult.innerHTML = '<div class="img-status">تعذّر توليد الصورة، جرب تاني.</div>';
+    imgGenBtn.disabled = false;
+  };
+  img.src = url;
+}
+imgGenBtn.addEventListener('click', generateImage);
+imgPrompt.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); generateImage(); } });
 </script>
 </body>
 </html>
